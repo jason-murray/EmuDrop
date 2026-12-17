@@ -547,12 +547,15 @@ class GameDownloaderApp:
             Config.CONTROLLER_BUTTON_START: sdl2.SDLK_p,
             Config.CONTROLLER_BUTTON_Y: sdl2.SDLK_SPACE,
             Config.CONTROLLER_BUTTON_L: sdl2.SDLK_PAGEDOWN,
-            Config.CONTROLLER_BUTTON_R: sdl2.SDLK_PAGEUP,
-            Config.CONTROLLER_BUTTON_UP: sdl2.SDLK_UP,
-            Config.CONTROLLER_BUTTON_DOWN: sdl2.SDLK_DOWN,
-            Config.CONTROLLER_BUTTON_LEFT: sdl2.SDLK_LEFT,
-            Config.CONTROLLER_BUTTON_RIGHT: sdl2.SDLK_RIGHT
+            Config.CONTROLLER_BUTTON_R: sdl2.SDLK_PAGEUP
         }
+        # D-pads that report as buttons. When the d-pad is a hat its mapped
+        # values are hat positions (1, 2, 4, 8), which can equal the numbers
+        # of real buttons, so these never replace an entry above.
+        button_map.setdefault(Config.CONTROLLER_BUTTON_UP, sdl2.SDLK_UP)
+        button_map.setdefault(Config.CONTROLLER_BUTTON_DOWN, sdl2.SDLK_DOWN)
+        button_map.setdefault(Config.CONTROLLER_BUTTON_LEFT, sdl2.SDLK_LEFT)
+        button_map.setdefault(Config.CONTROLLER_BUTTON_RIGHT, sdl2.SDLK_RIGHT)
         
         if button in button_map:
             return self._handle_input_event(button_map[button])
