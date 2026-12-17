@@ -61,6 +61,8 @@ class SourcesView(BaseView):
             start_x = (Config.SCREEN_WIDTH - (Config.CARD_WIDTH * Config.CARDS_PER_ROW + 
                      Config.GRID_SPACING * (Config.CARDS_PER_ROW - 1))) // 2
             start_y = int(100 * Config.SCALE_FACTOR)  # Scale the top margin like in platformsView
+            if Config.COMPACT_LAYOUT:
+                start_y = Config.CONTENT_TOP
             
             # Render source cards
             for i, source in enumerate(page_sources):
@@ -100,10 +102,15 @@ class SourcesView(BaseView):
                 sdl2.SDL_RenderDrawRect(self.renderer, card_rect)
                 
                 # Render source name
+                source_name = source['source_name']
+                text_y = y + Config.CARD_HEIGHT // 2
+                if Config.COMPACT_LAYOUT:
+                    source_name = self.fit_text(source_name, Config.CARD_WIDTH - int(16 * Config.SCALE_FACTOR))
+                    text_y -= self.text_size(source_name)[1] // 2
                 self.render_text(
-                    source['source_name'],
+                    source_name,
                     x + Config.CARD_WIDTH // 2,
-                    y + Config.CARD_HEIGHT // 2,
+                    text_y,
                     color=Theme.TEXT_PRIMARY if is_selected else Theme.TEXT_SECONDARY,
                     center=True
                 )

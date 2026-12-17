@@ -96,10 +96,15 @@ class DownloadView(BaseView):
     def _render_game_status(self, game_name: str, manager: Any, y_offset: int) -> None:
         """Render status for a single game"""
         # Game name
+        name_text = game_name
+        name_y = y_offset + 15
+        if Config.COMPACT_LAYOUT:
+            name_text = self.fit_text(game_name, self._compact_text_width())
+            name_y = y_offset + int(12 * Config.SCALE_FACTOR)
         self.render_text(
-            game_name,
+            name_text,
             Config.DOWNLOAD_VIEW_TEXT_PADDING,
-            y_offset + 15,
+            name_y,
             color=Theme.TEXT_PRIMARY
         )
         
@@ -151,6 +156,9 @@ class DownloadView(BaseView):
         progress_bar_width = card_width - (Config.DOWNLOAD_VIEW_INNER_PADDING * 2)
         progress_bar_height = Config.DOWNLOAD_VIEW_PROGRESS_BAR_HEIGHT
         progress_bar_y = y_offset + Config.DOWNLOAD_VIEW_ITEM_HEIGHT - progress_bar_height - 15
+        if Config.COMPACT_LAYOUT:
+            progress_bar_y = (y_offset + Config.DOWNLOAD_VIEW_ITEM_HEIGHT
+                              - progress_bar_height - int(12 * Config.SCALE_FACTOR))
         progress_bar_x = Config.DOWNLOAD_VIEW_SIDE_PADDING + Config.DOWNLOAD_VIEW_INNER_PADDING
 
         # Ensure progress is valid
@@ -214,6 +222,19 @@ class DownloadView(BaseView):
         if total_width > available_width:
             spacing = max(20, (available_width - total_width) // 3)  # Minimum spacing of 20 pixels
         
+        if Config.COMPACT_LAYOUT:
+            # Start at the card's text edge and drop the labels if the row is too long
+            current_x = start_x
+            spacing = Config.DOWNLOAD_VIEW_TEXT_SPACING
+            texts = [progress_text, speed_text, size_text, eta_text]
+            if sum(self._get_text_width(text) for text in texts) + spacing * 3 > self._compact_text_width():
+                texts = [progress_text, speed_text.replace("Speed: ", ""),
+                         size_text.replace("Size: ", ""), eta_text]
+            for text in texts:
+                self.render_text(text, current_x, text_y, color=Theme.TEXT_SECONDARY)
+                current_x += self._get_text_width(text) + spacing
+            return
+
         # Render texts with labels and proper spacing
         for text in [progress_text, speed_text, size_text, eta_text]:
             self.render_text(text, current_x, text_y, color=Theme.TEXT_SECONDARY)
@@ -223,7 +244,7 @@ class DownloadView(BaseView):
         """Render paused status text"""
         self.render_text(
             "Paused",
-            x + Config.DOWNLOAD_VIEW_TEXT_SPACING,
+            x if Config.COMPACT_LAYOUT else x + Config.DOWNLOAD_VIEW_TEXT_SPACING,
             y,
             color=Theme.TEXT_ACCENT
         )
@@ -233,6 +254,20 @@ class DownloadView(BaseView):
         current_time = sdl2.SDL_GetTicks() // 400
         dots = "." * ((current_time % 4) + 1)
         spaces = " " * (4 - len(dots))
+        
+        if Config.COMPACT_LAYOUT:
+            # Put the message right after the status and keep it inside the card
+            x = Config.DOWNLOAD_VIEW_TEXT_START_X
+            y = y_offset + Config.DOWNLOAD_VIEW_TEXT_Y_OFFSET
+            title_width = self._get_text_width(f"{title}....") + Config.DOWNLOAD_VIEW_TEXT_SPACING
+            self.render_text(f"{title}{dots}", x, y, color=Theme.TEXT_ACCENT)
+            self.render_text(
+                self.fit_text(str(message), self._compact_text_width() - title_width),
+                x + title_width,
+                y,
+                color=Theme.TEXT_SECONDARY
+            )
+            return
         
         self.render_text(
             f"{title}{dots}{spaces}",
@@ -247,6 +282,11 @@ class DownloadView(BaseView):
             y_offset + Config.DOWNLOAD_VIEW_TEXT_Y_OFFSET,
             color=Theme.TEXT_SECONDARY
         )
+
+    def _compact_text_width(self) -> int:
+        """Width available for text inside a download card (compact layout)"""
+        return (Config.SCREEN_WIDTH - Config.DOWNLOAD_VIEW_SIDE_PADDING * 2
+                - Config.DOWNLOAD_VIEW_INNER_PADDING * 2)
 
     def _render_no_downloads_message(self) -> None:
         """Render message when no downloads are active"""
@@ -353,18 +393,25 @@ class DownloadView(BaseView):
         scroll_bar_height = Config.SCREEN_HEIGHT - Config.DOWNLOAD_VIEW_START_Y - 60
         scroll_bar_x = Config.SCREEN_WIDTH - 20
         scroll_bar_y = Config.DOWNLOAD_VIEW_START_Y
+        min_handle_height = 40
+        if Config.COMPACT_LAYOUT:
+            # Sits in the right margin, next to the list
+            scroll_bar_width = max(3, int(8 * Config.SCALE_FACTOR))
+            scroll_bar_height = Config.CONTENT_BOTTOM - Config.CONTENT_TOP
+            scroll_bar_x = Config.SCREEN_WIDTH - Config.MARGIN + (Config.MARGIN - scroll_bar_width + 1) // 2
+            min_handle_height = int(40 * Config.SCALE_FACTOR)
         
         # Draw scroll bar background
         bg_rect = sdl2.SDL_Rect(scroll_bar_x, scroll_bar_y, scroll_bar_width, scroll_bar_height)
-        sdl2.SDL_SetRenderDrawColor(self.renderer, *Theme.SCROLL_BAR_BG, 255)
+        sdl2.SDL_SetRenderDrawColor(self.renderer, *Theme.SCROLL_BAR_BG[:3], 255)
         sdl2.SDL_RenderFillRect(self.renderer, bg_rect)
         
         # Calculate and draw scroll handle
         visible_ratio = Config.VISIBLE_DOWNLOADS / total_items
-        handle_height = max(40, int(scroll_bar_height * visible_ratio))
+        handle_height = max(min_handle_height, int(scroll_bar_height * visible_ratio))
         scroll_ratio = scroll_offset / (total_items - Config.VISIBLE_DOWNLOADS)
         handle_y = scroll_bar_y + int((scroll_bar_height - handle_height) * scroll_ratio)
         
         handle_rect = sdl2.SDL_Rect(scroll_bar_x, handle_y, scroll_bar_width, handle_height)
-        sdl2.SDL_SetRenderDrawColor(self.renderer, *Theme.SCROLL_BAR_HANDLE, 255)
+        sdl2.SDL_SetRenderDrawColor(self.renderer, *Theme.SCROLL_BAR_THUMB[:3], 255)
         sdl2.SDL_RenderFillRect(self.renderer, handle_rect)

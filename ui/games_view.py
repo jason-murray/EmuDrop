@@ -165,10 +165,32 @@ class GamesView(BaseView):
             list_start_y = Config.GAME_LIST_START_Y + (max_list_height - actual_list_height) // 2
             image_start_y = Config.GAME_LIST_START_Y + (max_list_height - Config.GAME_LIST_IMAGE_SIZE) // 2
             
+            if Config.COMPACT_LAYOUT:
+                # List on the left edge, cover card on the right edge with the
+                # platform / source lines above it and the search result below
+                compact_padding = Config.GAME_LIST_CARD_PADDING
+                info_line_height = int(32 * Config.SCALE_FACTOR)
+                list_start_x = Config.MARGIN
+                image_start_x = (Config.SCREEN_WIDTH - Config.MARGIN
+                                 - compact_padding - Config.GAME_LIST_IMAGE_SIZE)
+                image_start_y = Config.GAME_LIST_START_Y + info_line_height * 2 + compact_padding
+                info_x = image_start_x - compact_padding
+                info_width = Config.GAME_LIST_IMAGE_SIZE + compact_padding * 2
+                if search_text_result:
+                    self.render_text(
+                        self.fit_text(search_text_result, info_width),
+                        info_x,
+                        image_start_y + Config.GAME_LIST_IMAGE_SIZE + compact_padding + int(8 * Config.SCALE_FACTOR),
+                        color=Theme.TEXT_ACCENT,
+                        center=False
+                    )
+            
             # Render featured game section (large image and details)
             if selected_game_data:
                 # Scale padding and shadow offset
                 padding = int(Config.GAME_LIST_CARD_PADDING * Config.SCALE_FACTOR)
+                if Config.COMPACT_LAYOUT:
+                    padding = compact_padding
                 shadow_offset = int(4 * Config.SCALE_FACTOR)
                 
                 # Render featured game card background
@@ -200,18 +222,28 @@ class GamesView(BaseView):
                 
                 # Render game platform and source name above the image
                 name_y = image_start_y - int(120 * Config.SCALE_FACTOR)  # Position above image
+                platform_text = f"Platform: {selected_game_data['platform_name']}"
+                source_text = f"Source: {selected_game_data['source_name']}"
+                info_text_x = image_start_x
+                if Config.COMPACT_LAYOUT:
+                    name_y = Config.GAME_LIST_START_Y
+                    info_text_x = info_x
+                    platform_text = self.fit_text(platform_text, info_width)
+                    source_text = self.fit_text(source_text, info_width)
                 self.render_text(
-                    f"Platform: {selected_game_data['platform_name']}",
-                    image_start_x,
+                    platform_text,
+                    info_text_x,
                     name_y,
                     color=Theme.TEXT_PRIMARY,
                     center=False
                 )
                 
                 name_y = image_start_y - int(80 * Config.SCALE_FACTOR)  # Position above image
+                if Config.COMPACT_LAYOUT:
+                    name_y = Config.GAME_LIST_START_Y + info_line_height
                 self.render_text(
-                    f"Source: {selected_game_data['source_name']}",
-                    image_start_x,
+                    source_text,
+                    info_text_x,
                     name_y,
                     color=Theme.TEXT_PRIMARY,
                     center=False
@@ -220,7 +252,13 @@ class GamesView(BaseView):
                 # Only render the game image if the hold timer has elapsed
                 if show_image and 'image_url' in selected_game_data:
                     texture = self.get_texture(selected_game_data['image_url'])
-                    if texture:
+                    if texture and Config.COMPACT_LAYOUT:
+                        # Keep the cover's proportions instead of stretching it
+                        self._render_texture_fitted(
+                            texture, image_start_x, image_start_y,
+                            Config.GAME_LIST_IMAGE_SIZE, Config.GAME_LIST_IMAGE_SIZE
+                        )
+                    elif texture:
                         image_rect = sdl2.SDL_Rect(
                             image_start_x,
                             image_start_y,
@@ -283,9 +321,14 @@ class GamesView(BaseView):
                 # Render game name with scaled padding
                 name_x = item_x + int(20 * Config.SCALE_FACTOR)
                 name_y = item_y + (Config.GAME_LIST_ITEM_HEIGHT - int(30 * Config.SCALE_FACTOR)) // 2
+                if Config.COMPACT_LAYOUT:
+                    name_x = item_x + int(14 * Config.SCALE_FACTOR)
+                    name_y = item_y + (Config.GAME_LIST_ITEM_HEIGHT - self.text_size(game['name'])[1]) // 2
                 
                 # Get container width with scaled padding
                 container_width = Config.GAME_LIST_WIDTH - int(40 * Config.SCALE_FACTOR)
+                if Config.COMPACT_LAYOUT:
+                    container_width = Config.GAME_LIST_WIDTH - int(28 * Config.SCALE_FACTOR)
                 
                 # Create text surface to get dimensions
                 text_color = Theme.TEXT_PRIMARY if is_selected else Theme.TEXT_SECONDARY

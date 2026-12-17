@@ -37,6 +37,14 @@ class KeyboardView(BaseView):
             panel_height = int(300 * Config.SCALE_FACTOR)
             panel_y = Config.SCREEN_HEIGHT - panel_height - panel_padding
             panel_width = min(int(800 * Config.SCALE_FACTOR), Config.SCREEN_WIDTH - (panel_padding * 2))
+            key_height = int(36 * Config.SCALE_FACTOR)
+            if Config.COMPACT_LAYOUT:
+                # Use the full width and taller keys
+                key_height = int(46 * Config.SCALE_FACTOR)
+                panel_height += (key_height - int(36 * Config.SCALE_FACTOR)) * len(self.keyboard_layout)
+                panel_padding = Config.MARGIN
+                panel_y = Config.SCREEN_HEIGHT - panel_height - panel_padding
+                panel_width = Config.SCREEN_WIDTH - (panel_padding * 2)
             panel_x = (Config.SCREEN_WIDTH - panel_width) // 2
             
             panel_rect = sdl2.SDL_Rect(
@@ -135,7 +143,6 @@ class KeyboardView(BaseView):
             # Keyboard layout with scaled dimensions
             keyboard_y = search_box_y + search_box_height + int(20 * Config.SCALE_FACTOR)
             keyboard_width = panel_width - (search_box_padding * 2)
-            key_height = int(36 * Config.SCALE_FACTOR)
             key_spacing = int(6 * Config.SCALE_FACTOR)
 
             # Calculate key sizes based on available width

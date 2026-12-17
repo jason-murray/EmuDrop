@@ -64,6 +64,8 @@ class platformsView(BaseView):
                         Config.GRID_SPACING * (Config.CARDS_PER_ROW - 1))
             start_x = (Config.SCREEN_WIDTH - grid_width) // 2
             start_y = int(100 * Config.SCALE_FACTOR)  # Scale the top margin
+            if Config.COMPACT_LAYOUT:
+                start_y = Config.CONTENT_TOP
             
             # Render platform cards
             for i, platform in enumerate(page_platforms):
@@ -83,8 +85,11 @@ class platformsView(BaseView):
                 
                 # Render platform name with scaled vertical position
                 text_y_offset = int(30 * Config.SCALE_FACTOR)
+                platform_name = platform['name']
+                if Config.COMPACT_LAYOUT:
+                    platform_name = self.fit_text(platform_name, Config.CARD_WIDTH - int(16 * Config.SCALE_FACTOR))
                 self.render_text(
-                    platform['name'],
+                    platform_name,
                     x + Config.CARD_WIDTH // 2,
                     y + Config.CARD_HEIGHT - text_y_offset,
                     color=Theme.TEXT_PRIMARY if is_selected else Theme.TEXT_SECONDARY,
@@ -107,6 +112,14 @@ class platformsView(BaseView):
                 # Calculate image dimensions to maintain aspect ratio
                 img_width = width - padding * 2
                 img_height = height - padding * 2
+                
+                if Config.COMPACT_LAYOUT:
+                    # Keep the logo's proportions instead of stretching it
+                    padding = int(14 * Config.SCALE_FACTOR)
+                    self._render_texture_fitted(
+                        texture, x + padding, y + padding, width - padding * 2, height - padding * 2
+                    )
+                    return
                 
                 # Center the image
                 img_x = x + (width - img_width) // 2

@@ -231,12 +231,27 @@ class Config:
     CARD_HEIGHT = 150
     CARD_MARGIN = 20
 
+    # Compact layout: used on 4:3 and squarer screens (e.g. the 640x480 panels of
+    # the Anbernic RG35XX / RG40XX family). The default layout is designed for a
+    # 1280x720 canvas and wastes most of a 4:3 screen, so these devices get a
+    # layout that is designed for a 960x720 canvas and sized from the real screen.
+    COMPACT_ASPECT_THRESHOLD = 1.5
+    COMPACT_BASE_SCREEN_WIDTH = 960
+    COMPACT_LAYOUT = False
+    MARGIN = 0               # Compact only: outer margin
+    HEADER_TEXT_Y = 0        # Compact only: top of the header text row
+    HEADER_GLYPH_HEIGHT = 0  # Compact only: height of the L/R glyphs in the header
+    CONTENT_TOP = 0          # Compact only: first row below the header
+    CONTENT_BOTTOM = 0       # Compact only: first row of the footer
+
     @classmethod
     def update_screen_size(cls, width, height):
         """Update screen size and recalculate all scaled dimensions"""
         cls.SCREEN_WIDTH = width
         cls.SCREEN_HEIGHT = height
-        cls.SCALE_X = width / cls.BASE_SCREEN_WIDTH
+        cls.COMPACT_LAYOUT = (width / height) < cls.COMPACT_ASPECT_THRESHOLD
+        base_width = cls.COMPACT_BASE_SCREEN_WIDTH if cls.COMPACT_LAYOUT else cls.BASE_SCREEN_WIDTH
+        cls.SCALE_X = width / base_width
         cls.SCALE_Y = height / cls.BASE_SCREEN_HEIGHT
         cls.SCALE_FACTOR = min(cls.SCALE_X, cls.SCALE_Y)
         
@@ -244,10 +259,72 @@ class Config:
         for attr_name in dir(cls):
             if attr_name.startswith('BASE_'):
                 scaled_attr_name = attr_name[5:]  # Remove 'BASE_' prefix
+                # The real screen size must never be replaced by a scaled copy of
+                # the reference size: on a non-16:9 screen that shrinks the height
+                # the views lay out against (640x480 was treated as 640x360).
+                if scaled_attr_name in ('SCREEN_WIDTH', 'SCREEN_HEIGHT'):
+                    continue
                 if hasattr(cls, scaled_attr_name):
                     base_value = getattr(cls, attr_name)
                     if isinstance(base_value, (int, float)):
                         setattr(cls, scaled_attr_name, int(base_value * cls.SCALE_FACTOR))
+
+        if cls.COMPACT_LAYOUT:
+            cls._apply_compact_layout()
+
+    @classmethod
+    def _apply_compact_layout(cls):
+        """Size the layout from the real screen instead of the 16:9 reference."""
+        def px(value):
+            return max(1, int(round(value * cls.SCALE_FACTOR)))
+
+        cls.MARGIN = px(24)
+        cls.HEADER_TEXT_Y = px(14)
+        cls.HEADER_GLYPH_HEIGHT = px(27)
+        cls.CONTENT_TOP = px(60)
+        cls.CONTENT_BOTTOM = cls.SCREEN_HEIGHT - px(60)
+        content_width = cls.SCREEN_WIDTH - cls.MARGIN * 2
+        content_height = cls.CONTENT_BOTTOM - cls.CONTENT_TOP
+
+        # Button hints: CONTROL_SIZE is the glyph height, the row sits in the footer
+        cls.CONTROL_SIZE = px(30)
+        cls.CONTROL_SPACING = px(18)
+        cls.CONTROL_MARGIN = cls.MARGIN
+        cls.CONTROL_BOTTOM_MARGIN = px(45)
+
+        # Platform / source grid fills the content area
+        rows = cls.CARDS_PER_PAGE // cls.CARDS_PER_ROW
+        cls.GRID_SPACING = px(12)
+        cls.CARD_WIDTH = (content_width - cls.GRID_SPACING * (cls.CARDS_PER_ROW - 1)) // cls.CARDS_PER_ROW
+        cls.CARD_HEIGHT = (content_height - cls.GRID_SPACING * (rows - 1)) // rows
+        cls.CARD_IMAGE_HEIGHT = cls.CARD_HEIGHT - px(34)
+
+        # Games list on the left, cover art on the right
+        cls.GAME_LIST_START_Y = cls.CONTENT_TOP
+        cls.GAME_LIST_SPACING = px(8)
+        cls.GAME_LIST_ITEM_HEIGHT = (content_height - cls.GAME_LIST_SPACING * (cls.GAMES_PER_PAGE - 1)) // cls.GAMES_PER_PAGE
+        cls.GAME_LIST_SPACING_BETWEEN = px(20)
+        cls.GAME_LIST_CARD_PADDING = px(10)
+        # Cover card: 40% of the width, leaving room for two info lines above
+        # it and one line below it
+        cover_card = min(int(content_width * 0.4), content_height - px(32) * 3)
+        cls.GAME_LIST_IMAGE_SIZE = cover_card - cls.GAME_LIST_CARD_PADDING * 2
+        cls.GAME_LIST_WIDTH = content_width - cover_card - cls.GAME_LIST_SPACING_BETWEEN
+
+        # Download list fills the content area
+        cls.DOWNLOAD_VIEW_START_Y = cls.CONTENT_TOP
+        cls.DOWNLOAD_VIEW_SPACING = px(10)
+        cls.DOWNLOAD_VIEW_ITEM_HEIGHT = (content_height - cls.DOWNLOAD_VIEW_SPACING * (cls.VISIBLE_DOWNLOADS - 1)) // cls.VISIBLE_DOWNLOADS
+        cls.DOWNLOAD_VIEW_SIDE_PADDING = cls.MARGIN
+        cls.DOWNLOAD_VIEW_INNER_PADDING = px(14)
+        cls.DOWNLOAD_VIEW_TEXT_PADDING = cls.MARGIN + px(14)
+        cls.DOWNLOAD_VIEW_TEXT_START_X = cls.MARGIN + px(14)
+        cls.DOWNLOAD_VIEW_TEXT_Y_OFFSET = px(46)
+        cls.DOWNLOAD_VIEW_TEXT_SPACING = px(20)
+        cls.DOWNLOAD_VIEW_PROGRESS_BAR_HEIGHT = px(12)
+
+        # Dialogs can use most of the width, which leaves more room for game names
+        cls.DIALOG_WIDTH = min(content_width, px(780))
 
     @classmethod
     def get_font_path(cls):

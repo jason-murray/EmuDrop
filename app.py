@@ -206,6 +206,11 @@ class GameDownloaderApp:
     def _create_renderer(self) -> sdl2.SDL_Renderer:
         """Create the SDL renderer, attempting hardware rendering first."""
         with self._sdl_error_context("Renderer creation"):
+            if Config.COMPACT_LAYOUT:
+                # Artwork is shown far below its native size on these screens;
+                # filter it instead of point-sampling
+                sdl2.SDL_SetHint(sdl2.SDL_HINT_RENDER_SCALE_QUALITY, b"1")
+
             # Try hardware renderer first (better for low-power devices)
             renderer_flags = sdl2.SDL_RENDERER_ACCELERATED | sdl2.SDL_RENDERER_PRESENTVSYNC
             renderer = sdl2.SDL_CreateRenderer(self.window, -1, renderer_flags)

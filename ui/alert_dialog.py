@@ -51,6 +51,13 @@ class AlertDialog(BaseView):
             sdl2.SDL_RenderDrawRect(self.renderer, dialog_rect)
             
             # Draw main message with improved styling
+            if Config.COMPACT_LAYOUT:
+                # Keep the text inside the dialog
+                max_text_width = Config.DIALOG_WIDTH - (Config.DIALOG_PADDING * 2)
+                message = self.fit_text(message, max_text_width)
+                if additional_info:
+                    additional_info = [(self.fit_text(text, max_text_width), color)
+                                       for text, color in additional_info]
             self.render_text(
                 message,
                 Config.SCREEN_WIDTH // 2,
@@ -107,7 +114,10 @@ class AlertDialog(BaseView):
                     "select.png"  # Show A button for OK
                 ]
             }
-            self.render_control_guides(controls)
+            if not Config.COMPACT_LAYOUT:
+                # The compact footer still shows the dimmed hints of the view
+                # behind the dialog, so drawing on top of them would be unreadable
+                self.render_control_guides(controls)
             
         except Exception as e:
             logger.error(f"Error rendering alert dialog: {e}", exc_info=True)
