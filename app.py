@@ -117,6 +117,7 @@ class GameDownloaderApp:
             self.scroll_offset: int = 0  # Track scroll position in download view
             self.needs_redraw: bool = True
             self.redraw_frames: int = 0
+            self.logged_input_events: int = 0
             self.last_download_redraw: int = 0
             
             self.database = Database()
@@ -233,6 +234,8 @@ class GameDownloaderApp:
             is_hw_accelerated = (renderer_info.flags & sdl2.SDL_RENDERER_ACCELERATED) != 0
 
             logger.info(f"Created renderer: {renderer_info.name.decode('utf-8')}")
+            video_driver = sdl2.SDL_GetCurrentVideoDriver()
+            logger.info(f"Video driver: {video_driver.decode('utf-8') if video_driver else 'unknown'}")
             if is_hw_accelerated:
                 print(f"Using Hardware Renderer: {renderer_info.name.decode('utf-8')}")
             else:
@@ -344,9 +347,9 @@ class GameDownloaderApp:
                     if self.needs_redraw:
                         self.redraw_frames = Config.REDRAW_FRAMES
                         self.needs_redraw = False
-                    if self.redraw_frames > 0:
+                    if self.redraw_frames > 0 or not Config.RENDER_ON_DEMAND:
                         self._render()
-                        self.redraw_frames -= 1
+                        self.redraw_frames = max(0, self.redraw_frames - 1)
                     
                     # Cap frame rate (keeps loop responsive for async state changes)
                     frame_time = sdl2.SDL_GetTicks() - current_time
@@ -383,6 +386,7 @@ class GameDownloaderApp:
                     return False
             elif event.type == sdl2.SDL_JOYBUTTONDOWN:
                 button = event.jbutton.button
+                self._log_input_event('button', button)
                 if not self._handle_controller_button(button):
                     return False
                 self.held_joy_buttons[button] = time.time()
@@ -391,6 +395,7 @@ class GameDownloaderApp:
                 self.held_joy_buttons.pop(button, None)
             elif event.type == sdl2.SDL_JOYHATMOTION:
                 button = event.jhat.value
+                self._log_input_event('hat', button)
                 if not self._handle_d_pad_controller_button(button):
                     return False
                 self.held_hat_button = button
@@ -415,6 +420,12 @@ class GameDownloaderApp:
             self.needs_redraw = True
         return True
     
+    def _log_input_event(self, kind: str, value: int) -> None:
+        """Log the first controller events of a run, to diagnose input problems."""
+        if self.logged_input_events < Config.INPUT_LOG_LIMIT:
+            self.logged_input_events += 1
+            logger.info(f"Input {kind} {value} at {sdl2.SDL_GetTicks()} ms")
+
     def _handle_window_event(self, event) -> None:
         """Handle window events like resize."""
         if event.window.event == sdl2.SDL_WINDOWEVENT_RESIZED:

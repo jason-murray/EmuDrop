@@ -23,6 +23,10 @@ class Config:
     FPS_LIMIT_LOW_POWER = 30  # Lower FPS limit for devices like Trimui Smart Pro
     FRAME_TIME = int(1000 / FPS_LIMIT_LOW_POWER)  # Frame time in milliseconds (33.33ms for 30 FPS)
     REDRAW_FRAMES = 3  # Frames presented after each state change
+    # Drawing only on state changes leaves the screen stale on some devices
+    # (RG40XX H under Knulli), so every frame is drawn unless this is set.
+    RENDER_ON_DEMAND = False
+    INPUT_LOG_LIMIT = 40  # Controller events written to the log per run
 
     # Directory paths
     BASE_DIR = os.path.abspath(os.path.dirname(sys.argv[0]))
