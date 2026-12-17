@@ -116,6 +116,7 @@ class GameDownloaderApp:
             self.selected_download: Optional[str] = None  # Track selected download in download view
             self.scroll_offset: int = 0  # Track scroll position in download view
             self.needs_redraw: bool = True
+            self.redraw_frames: int = 0
             self.last_download_redraw: int = 0
             
             self.database = Database()
@@ -337,9 +338,15 @@ class GameDownloaderApp:
                     self._update_downloads()
                     
                     # Render only when state has changed
+                    # A change is presented for a few frames in a row: on
+                    # devices whose display driver queues buffers, a single
+                    # present can stay hidden until the next one.
                     if self.needs_redraw:
-                        self._render()
+                        self.redraw_frames = Config.REDRAW_FRAMES
                         self.needs_redraw = False
+                    if self.redraw_frames > 0:
+                        self._render()
+                        self.redraw_frames -= 1
                     
                     # Cap frame rate (keeps loop responsive for async state changes)
                     frame_time = sdl2.SDL_GetTicks() - current_time
