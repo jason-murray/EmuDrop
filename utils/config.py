@@ -2,6 +2,26 @@ import os
 import sys
 import json
 
+def _button_value(value):
+    """Return a mapped control as the number SDL reports for it.
+
+    Button numbers pass through. A d-pad recorded as a hat direction
+    ([x, y], as pygame reports it) becomes SDL's hat value.
+    """
+    if isinstance(value, (list, tuple)) and len(value) == 2:
+        x, y = value
+        hat = 0
+        if y > 0:
+            hat |= 1  # SDL_HAT_UP
+        if x > 0:
+            hat |= 2  # SDL_HAT_RIGHT
+        if y < 0:
+            hat |= 4  # SDL_HAT_DOWN
+        if x < 0:
+            hat |= 8  # SDL_HAT_LEFT
+        return hat
+    return value
+
 class Config:
     """Application configuration settings"""
     # Application metadata
@@ -26,7 +46,7 @@ class Config:
     # Drawing only on state changes leaves the screen stale on some devices
     # (RG40XX H under Knulli), so every frame is drawn unless this is set.
     RENDER_ON_DEMAND = False
-    INPUT_LOG_LIMIT = 40  # Controller events written to the log per run
+    INPUT_LOG_LIMIT = 80  # Controller events written to the log per run
 
     # Directory paths
     BASE_DIR = os.path.abspath(os.path.dirname(sys.argv[0]))
@@ -141,7 +161,8 @@ class Config:
     
     # Loading button mapping
     with open(os.path.join(ASSETS_DIR, 'settings.json'), 'r') as f:
-        buttons = json.loads(f.read())['keyMapping']
+        buttons = {name: _button_value(value)
+                   for name, value in json.loads(f.read())['keyMapping'].items()}
         # Controller button mapping
         CONTROLLER_BUTTON_A = buttons['CONTROLLER_BUTTON_A']      
         CONTROLLER_BUTTON_B = buttons['CONTROLLER_BUTTON_B']     
@@ -159,6 +180,9 @@ class Config:
         CONTROLLER_BUTTON_RIGHT = buttons['CONTROLLER_BUTTON_RIGHT'] 
 
     CONTROLLER_BUTTON_REPEAT_RATE = 250
+    # A direction arriving from both the keyboard and the d-pad within this
+    # many milliseconds is one press reported twice (the OS maps pad to keys)
+    DUPLICATE_DIRECTION_WINDOW = 150
     
     # Animation settings
     ANIMATION_DURATION = 300  # milliseconds

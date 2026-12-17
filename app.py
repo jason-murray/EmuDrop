@@ -134,6 +134,8 @@ class GameDownloaderApp:
             self.held_joy_buttons = {}
             self.held_hat_button = sdl2.SDL_HAT_CENTERED
             self.last_hat_time: int = 0
+            self.last_direction = None  # (key, source, time) of the last direction press
+            self.ignore_hat_directions: bool = False
             
             # Initialize joystick if available
             self._initialize_joystick()
@@ -382,6 +384,9 @@ class GameDownloaderApp:
             elif event.type == sdl2.SDL_WINDOWEVENT:
                 self._handle_window_event(event)
             elif event.type == sdl2.SDL_KEYDOWN:
+                self._log_input_event('key', event.key.keysym.sym)
+                if self._is_duplicate_direction(event.key.keysym.sym, 'key'):
+                    continue
                 if not self._handle_input_event(event.key.keysym.sym):
                     return False
             elif event.type == sdl2.SDL_JOYBUTTONDOWN:
@@ -571,8 +576,30 @@ class GameDownloaderApp:
         }
         
         if button in button_map:
+            if self.ignore_hat_directions or self._is_duplicate_direction(button_map[button], 'hat'):
+                return True
             return self._handle_input_event(button_map[button])
         return True
+
+    def _is_duplicate_direction(self, key: int, source: str) -> bool:
+        """Tell whether a direction press was already handled from the other source.
+
+        Some systems turn d-pad presses into arrow keys while the d-pad still
+        reports as a hat, so one press arrives twice. Once that is seen, the
+        arrow keys are used and the hat is ignored.
+        """
+        if key not in (sdl2.SDLK_UP, sdl2.SDLK_DOWN, sdl2.SDLK_LEFT, sdl2.SDLK_RIGHT):
+            return False
+        now = time.time()
+        last = self.last_direction
+        if (last and last[0] == key and last[1] != source
+                and now - last[2] < Config.DUPLICATE_DIRECTION_WINDOW / 1000.0):
+            if not self.ignore_hat_directions:
+                logger.info("D-pad also arrives as arrow keys; ignoring the hat")
+            self.ignore_hat_directions = True
+            return True
+        self.last_direction = (key, source, now)
+        return False
     
     def _handle_input_event(self, key: int) -> bool:
         """Handle keyboard and controller input events.
