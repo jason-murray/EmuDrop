@@ -1,0 +1,56 @@
+name: Build Knulli release
+
+# Builds the ARM64 binary with the same toolchain image and make target as
+# SETUP.md, on a native ARM64 runner so no emulation is needed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: Device folder under device/ to take settings from
+        default: Trimui Smart Pro
+      target_os:
+        description: OS folder under os/ to package
+        default: Knulli
+  push:
+    branches-ignore:
+      - main
+    paths:
+      - "**.py"
+      - "assets/**"
+      - "os/**"
+      - "device/**"
+      - "tools/toolchain/**"
+      - ".github/workflows/build-knulli.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    env:
+      DEVICE: ${{ inputs.device || 'Trimui Smart Pro' }}
+      TARGET_OS: ${{ inputs.target_os || 'Knulli' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build release
+        run: make -C tools/toolchain release DEVICE="$DEVICE" TARGET_OS="$TARGET_OS"
+
+      - name: Mark as a custom build
+        # Stops the on-device updater from replacing this build with the
+        # upstream release (see os/Knulli/EmuDrop/scripts/main_updater.py)
+        run: sudo touch dist/EmuDrop/skip_app_update
+
+      - name: Check the binary
+        run: |
+          file dist/EmuDrop/EmuDrop
+          objdump -T dist/EmuDrop/EmuDrop | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EmuDrop-${{ env.TARGET_OS }}-${{ github.sha }}
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
